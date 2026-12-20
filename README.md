@@ -2,7 +2,7 @@
 
 🎮 **Platform:** Nintendo 3DS / 2DS | 💻 **Language:** C / citro2d | 📦 **Format:** `.cia`
 
-**Messaging3DS** is a lightweight Wi-Fi messaging (IRC) client for the Nintendo 3DS. Chat in real time with other 3DS users or PC/mobile friends using the native Nintendo 3DS touch keyboard!
+**Messaging3DS** is a lightweight Wi-Fi messaging (IRC) client for the Nintendo 3DS. Chat in real time with other 3DS users or PC/mobile friends an in-app keyboard ! 💻
 
 ---
 
