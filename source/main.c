@@ -154,10 +154,13 @@ void pollNetwork(void) {
 
 bool openKeyboard(const char* hint, char* outBuf, int maxLen) {
     SwkbdState swkbd;
+    memset(&swkbd, 0, sizeof(SwkbdState));
     swkbdInit(&swkbd, SWKBD_TYPE_NORMAL, 2, maxLen - 1);
     swkbdSetHintText(&swkbd, hint);
     swkbdSetInitialText(&swkbd, outBuf);
+    swkbdSetValidation(&swkbd, SWKBD_NOTEMPTY_NOTBLANK, 0, 0);
     SwkbdButton btn = swkbdInputText(&swkbd, outBuf, maxLen);
+    C2D_Prepare();
     return (btn == SWKBD_BUTTON_CONFIRM && strlen(outBuf) > 0);
 }
 int main(int argc, char* argv[]) {
@@ -169,7 +172,6 @@ int main(int argc, char* argv[]) {
     SOC_buffer = (u32*)memalign(SOC_ALIGN, SOC_BUFFERSIZE);
     if (SOC_buffer) socInit(SOC_buffer, SOC_BUFFERSIZE);
 
-    // Pseudo aléatoire au démarrage (ex: User3DS_42)
     srand(osGetTime());
     snprintf(nick, sizeof(nick), "3DS_%02d", (int)(rand() % 100));
 
@@ -193,6 +195,8 @@ int main(int argc, char* argv[]) {
     u32 cOrange = C2D_Color32(215, 120, 40, 255);
     u32 cWhite  = C2D_Color32(255, 255, 255, 255);
 
+    int action = 0;
+
     while (aptMainLoop()) {
         hidScanInput();
         u32 kDown = hidKeysDown();
@@ -203,60 +207,15 @@ int main(int argc, char* argv[]) {
         pollNetwork();
 
         if (kDown & KEY_TOUCH) {
-            // Bouton 1: CONNECT (x:20..300, y:55..92)
-            if (touch.px >= 20 && touch.px <= 300 && touch.py >= 55 && touch.py <= 92) {
-                connectIRC();
-            }
-            // Bouton 2: WRITE MESSAGE (x:20..300, y:100..137)
-            else if (touch.px >= 20 && touch.px <= 300 && touch.py >= 100 && touch.py <= 137) {
-                char msg[128] = "";
-                if (openKeyboard("Type your message...", msg, sizeof(msg))) {
-                    if (connected) {
-                        char cmd[200], line[MAX_LINE];
-                        snprintf(cmd, sizeof(cmd), "PRIVMSG %s :%s", channel, msg);
-                        sendRaw(cmd);
-                        snprintf(line, sizeof(line), "<%s> %s", nick, msg);
-                        addLog(line, C2D_Color32(115, 240, 175, 255));
-                    } else {
-                        addLog("Not connected! Tap CONNECT first.", C2D_Color32(255, 100, 100, 255));
-                    }
-                }
-            }
-            // Bouton 3: CHANGE NICK (x:20..155, y:145..182)
-            else if (touch.px >= 20 && touch.px <= 155 && touch.py >= 145 && touch.py <= 182) {
-                char newNick[24];
-                strncpy(newNick, nick, sizeof(newNick));
-                if (openKeyboard("New nickname", newNick, sizeof(newNick))) {
-                    strncpy(nick, newNick, sizeof(nick) - 1);
-                    if (connected) {
-                        char cmd[64];
-                        snprintf(cmd, sizeof(cmd), "NICK %s", nick);
-                        sendRaw(cmd);
-                    }
-                    addLog("Nickname updated!", C2D_Color32(255, 220, 90, 255));
-                }
-            }
-            // Bouton 4: CHANNEL (x:165..300, y:145..182)
-            else if (touch.px >= 165 && touch.px <= 300 && touch.py >= 145 && touch.py <= 182) {
-                char newChan[32];
-                strncpy(newChan, channel, sizeof(newChan));
-                if (openKeyboard("Channel (ex: #messaging3ds)", newChan, sizeof(newChan))) {
-                    if (newChan[0] != '#') snprintf(channel, sizeof(channel), "#%s", newChan);
-                    else strncpy(channel, newChan, sizeof(channel) - 1);
-                    if (connected) {
-                        char cmd[64];
-                        snprintf(cmd, sizeof(cmd), "JOIN %s", channel);
-                        sendRaw(cmd);
-                    }
-                    addLog("Switched channel!", C2D_Color32(255, 220, 90, 255));
-                }
-            }
+            if (touch.px >= 20 && touch.px <= 300 && touch.py >= 55 && touch.py <= 92) action = 1;
+            else if (touch.px >= 20 && touch.px <= 300 && touch.py >= 100 && touch.py <= 137) action = 2;
+            else if (touch.px >= 20 && touch.px <= 155 && touch.py >= 145 && touch.py <= 182) action = 3;
+            else if (touch.px >= 165 && touch.px <= 300 && touch.py >= 145 && touch.py <= 182) action = 4;
         }
 
         C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
         C2D_TextBufClear(dynBuf);
 
-        // --- ÉCRAN DU HAUT ---
         C2D_TargetClear(top, cTopBg);
         C2D_SceneBegin(top);
         C2D_DrawRectSolid(0, 0, 0, 400, 24, cHeader);
@@ -276,7 +235,6 @@ int main(int argc, char* argv[]) {
             C2D_DrawText(&tLine, C2D_WithColor, 8.0f, 30.0f + i * 18.5f, 0.5f, 0.45f, 0.45f, logCols[i]);
         }
 
-        // --- ÉCRAN TACTILE DU BAS ---
         C2D_TargetClear(bot, cBotBg);
         C2D_SceneBegin(bot);
 
@@ -293,22 +251,60 @@ int main(int argc, char* argv[]) {
         C2D_TextOptimize(&tB3); C2D_TextOptimize(&tB4); C2D_TextOptimize(&tHint);
 
         C2D_DrawText(&tInfo, C2D_WithColor | C2D_AlignCenter, 160.0f, 18.0f, 0.5f, 0.46f, 0.46f, cWhite);
-
         C2D_DrawRectSolid(20, 55, 0, 280, 37, cGreen);
         C2D_DrawText(&tB1, C2D_WithColor | C2D_AlignCenter, 160.0f, 65.0f, 0.5f, 0.58f, 0.58f, cWhite);
-
         C2D_DrawRectSolid(20, 100, 0, 280, 37, cBlue);
         C2D_DrawText(&tB2, C2D_WithColor | C2D_AlignCenter, 160.0f, 110.0f, 0.5f, 0.58f, 0.58f, cWhite);
-
         C2D_DrawRectSolid(20, 145, 0, 135, 37, cPurple);
         C2D_DrawText(&tB3, C2D_WithColor | C2D_AlignCenter, 87.5f, 155.0f, 0.5f, 0.52f, 0.52f, cWhite);
-
         C2D_DrawRectSolid(165, 145, 0, 135, 37, cOrange);
         C2D_DrawText(&tB4, C2D_WithColor | C2D_AlignCenter, 232.5f, 155.0f, 0.5f, 0.52f, 0.52f, cWhite);
-
         C2D_DrawText(&tHint, C2D_WithColor | C2D_AlignCenter, 160.0f, 205.0f, 0.5f, 0.45f, 0.45f, C2D_Color32(160,170,190,255));
 
         C3D_FrameEnd(0);
+
+        if (action == 1) {
+            connectIRC();
+        } else if (action == 2) {
+            char msg[128] = "";
+            if (openKeyboard("Type your message...", msg, sizeof(msg))) {
+                if (connected) {
+                    char cmd[200], line[MAX_LINE];
+                    snprintf(cmd, sizeof(cmd), "PRIVMSG %s :%s", channel, msg);
+                    sendRaw(cmd);
+                    snprintf(line, sizeof(line), "<%s> %s", nick, msg);
+                    addLog(line, C2D_Color32(115, 240, 175, 255));
+                } else {
+                    addLog("Not connected! Tap CONNECT first.", C2D_Color32(255, 100, 100, 255));
+                }
+            }
+        } else if (action == 3) {
+            char newNick[24];
+            strncpy(newNick, nick, sizeof(newNick));
+            if (openKeyboard("New nickname", newNick, sizeof(newNick))) {
+                strncpy(nick, newNick, sizeof(nick) - 1);
+                if (connected) {
+                    char cmd[64];
+                    snprintf(cmd, sizeof(cmd), "NICK %s", nick);
+                    sendRaw(cmd);
+                }
+                addLog("Nickname updated!", C2D_Color32(255, 220, 90, 255));
+            }
+        } else if (action == 4) {
+            char newChan[32];
+            strncpy(newChan, channel, sizeof(newChan));
+            if (openKeyboard("Channel (ex: #messaging3ds)", newChan, sizeof(newChan))) {
+                if (newChan[0] != '#') snprintf(channel, sizeof(channel), "#%s", newChan);
+                else strncpy(channel, newChan, sizeof(channel) - 1);
+                if (connected) {
+                    char cmd[64];
+                    snprintf(cmd, sizeof(cmd), "JOIN %s", channel);
+                    sendRaw(cmd);
+                }
+                addLog("Switched channel!", C2D_Color32(255, 220, 90, 255));
+            }
+        }
+        action = 0;
     }
 
     disconnectIRC();
