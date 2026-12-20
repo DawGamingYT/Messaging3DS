@@ -9,7 +9,7 @@
 ## ✨ Features
 
 * **Real-Time Wi-Fi Chat (IRC):** Connects directly to `irc.libera.chat` (`#messaging3ds` by default) or any custom channel.
-* **Native 3DS Touch Keyboard (`Swkbd`):** Tap to write messages, change your nickname, or switch channels effortlessly.
+* **AZERTY Touch Keyboard (`Swkbd`):** Tap to write messages, change your nickname, or switch channels effortlessly.
 * **Dual-Screen Interface:** Live color-coded message feed on the top screen (`400×240`) and quick touch controls on the bottom screen (`320×240`).
 * **Cross-Platform:** Talk with other **Messaging3DS** consoles as well as any PC, web, or mobile IRC client.
 * Runs smoothly at **60 FPS** on both Old 3DS/2DS and New 3DS/2DS.
